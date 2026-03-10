@@ -1,0 +1,750 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>ほんやら洞 — スタンプカード</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=Noto+Serif+JP:wght@400;600;700&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<style>
+  *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    min-height: 100vh;
+    background: linear-gradient(170deg, #0f2318 0%, #1a3a2a 40%, #1f2f25 100%);
+    font-family: 'Playfair Display', 'Noto Serif JP', serif;
+    position: relative; overflow-x: hidden;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .ambient {
+    position: fixed; inset: 0; pointer-events: none;
+    background-image:
+      radial-gradient(circle at 30% 20%, rgba(200,164,94,0.05) 0%, transparent 50%),
+      radial-gradient(circle at 70% 80%, rgba(200,164,94,0.03) 0%, transparent 40%);
+  }
+  .container {
+    position: relative; z-index: 1; max-width: 420px;
+    margin: 0 auto; padding: 20px 16px 40px;
+    opacity: 0; transform: translateY(20px);
+    animation: fadeUp 0.8s ease-out 0.2s forwards;
+  }
+  @keyframes fadeUp { to { opacity: 1; transform: translateY(0); } }
+
+  /* Header */
+  .header { text-align: center; margin-bottom: 24px; }
+  .header-label { font-size: 10px; letter-spacing: 5px; color: #8a9a8a; text-transform: uppercase; margin-bottom: 6px; }
+  .header h1 { font-size: 26px; color: #f5f0e6; font-weight: 700; letter-spacing: 2px; }
+  .header-line { width: 50px; height: 1px; margin: 10px auto; background: linear-gradient(90deg, transparent, #c8a45e, transparent); }
+  .badge-pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 4px 14px; border-radius: 20px; margin-top: 6px;
+    font-size: 10px; font-weight: 700; letter-spacing: 2px;
+  }
+  .badge-pill.friend  { background: rgba(92,184,92,0.12);  border: 1px solid rgba(92,184,92,0.3);  color: #5cb85c; }
+  .badge-pill.ambassador { background: rgba(200,164,94,0.12); border: 1px solid rgba(200,164,94,0.3); color: #c8a45e; }
+  .badge-pill.evangelist { background: rgba(224,122,95,0.12); border: 1px solid rgba(224,122,95,0.3); color: #e07a5f; }
+
+  /* Stamp Card */
+  .stamp-card {
+    background: linear-gradient(145deg, rgba(245,240,230,0.07), rgba(245,240,230,0.02));
+    border: 1px solid rgba(200,164,94,0.15); border-radius: 16px;
+    padding: 24px 20px; margin-bottom: 16px; position: relative; overflow: hidden;
+  }
+  .stamp-card .ivy-corner {
+    position: absolute; width: 60px; height: 60px; opacity: 0.12;
+  }
+  .ivy-tl { top: 0; left: 0; }
+  .ivy-tr { top: 0; right: 0; transform: scaleX(-1); }
+  .ivy-bl { bottom: 0; left: 0; transform: scaleY(-1); }
+  .ivy-br { bottom: 0; right: 0; transform: scale(-1,-1); }
+
+  .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+  .card-header .card-num { font-size: 11px; color: #8a9a8a; letter-spacing: 1px; }
+  .card-header .points { font-size: 20px; color: #c8a45e; font-weight: 700; }
+  .card-header .points span { font-size: 13px; color: #8a9a8a; font-weight: 400; }
+  .card-header .total { font-size: 10px; color: #8a9a8a; text-align: right; line-height: 1.6; }
+
+  .stamp-grid {
+    display: grid; grid-template-columns: repeat(5, 1fr);
+    gap: 10px; justify-items: center; margin-bottom: 6px;
+  }
+  .stamp {
+    width: 52px; height: 52px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    position: relative; transition: all 0.5s ease;
+    border: 2px solid rgba(200,164,94,0.2); background: rgba(0,0,0,0.15);
+  }
+  .stamp.filled {
+    background: radial-gradient(circle, rgba(200,164,94,0.2), rgba(26,58,42,0.3));
+    box-shadow: 0 0 12px rgba(200,164,94,0.15);
+  }
+  .stamp.milestone5 { border-color: rgba(200,164,94,0.5); }
+  .stamp.milestone10 { border-color: rgba(224,122,95,0.5); }
+  .stamp .num {
+    font-size: 12px; color: rgba(200,164,94,0.2);
+    font-family: 'Playfair Display', serif; font-weight: 700;
+  }
+  .stamp.milestone5 .num { color: rgba(200,164,94,0.5); }
+  .stamp.milestone10 .num { color: rgba(224,122,95,0.5); }
+  .stamp .icon { font-size: 22px; filter: drop-shadow(0 1px 2px rgba(0,0,0,0.3)); }
+  .stamp .milestone-label {
+    position: absolute; bottom: -14px; font-size: 7px;
+    letter-spacing: 0.5px; white-space: nowrap; font-weight: 600;
+  }
+  .stamp.milestone5 .milestone-label { color: rgba(200,164,94,0.5); }
+  .stamp.milestone10 .milestone-label { color: rgba(224,122,95,0.6); }
+  .stamp.new-stamp { animation: stampPop 0.6s ease-out; }
+
+  .progress-track {
+    margin-top: 18px; height: 3px; background: rgba(200,164,94,0.1);
+    border-radius: 2px; overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%; background: linear-gradient(90deg, #c8a45e, #e0c080);
+    border-radius: 2px; transition: width 0.6s ease;
+  }
+
+  /* Rewards */
+  .rewards { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; }
+  .reward-box {
+    background: linear-gradient(145deg, rgba(245,240,230,0.06), rgba(245,240,230,0.02));
+    border-radius: 12px; padding: 16px; text-align: center;
+  }
+  .reward-box.drink { border: 1px solid rgba(200,164,94,0.1); }
+  .reward-box.drink.available { border-color: rgba(200,164,94,0.4); }
+  .reward-box.curry { border: 1px solid rgba(224,122,95,0.1); }
+  .reward-box .emoji { font-size: 28px; margin-bottom: 6px; }
+  .reward-box .title { font-size: 11px; font-weight: 600; margin-bottom: 4px; }
+  .reward-box.drink .title { color: #c8a45e; }
+  .reward-box.curry .title { color: #e07a5f; }
+  .reward-box .desc { font-size: 9px; color: #8a9a8a; margin-bottom: 10px; }
+  .reward-box .status { font-size: 10px; color: #5a6a5a; padding: 6px 0; }
+  .reward-box .used { font-size: 10px; color: #5cb85c; font-weight: 600; padding: 6px 0; letter-spacing: 1px; }
+  .use-btn {
+    background: linear-gradient(135deg, #c8a45e, #a8843e); border: none;
+    color: #1a3a2a; padding: 8px 16px; border-radius: 6px;
+    font-size: 10px; font-weight: 700; cursor: pointer; letter-spacing: 1px;
+    animation: pulse2 2s infinite;
+  }
+
+  /* Badges */
+  .badges-section {
+    background: linear-gradient(145deg, rgba(245,240,230,0.05), rgba(245,240,230,0.01));
+    border: 1px solid rgba(200,164,94,0.1); border-radius: 12px;
+    padding: 16px 20px; margin-bottom: 16px;
+  }
+  .badges-label {
+    font-size: 10px; color: #8a9a8a; letter-spacing: 2px;
+    margin-bottom: 12px; text-transform: uppercase;
+  }
+  .badges-row { display: flex; gap: 16px; justify-content: center; }
+  .badge-item { text-align: center; }
+  .badge-circle {
+    width: 48px; height: 48px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 22px; margin-bottom: 4px; transition: all 0.3s;
+    border: 2px solid rgba(200,164,94,0.1); opacity: 0.25;
+  }
+  .badge-circle.earned { opacity: 1; }
+  .badge-circle.earned.friend  { border-color: #5cb85c; background: rgba(92,184,92,0.08); }
+  .badge-circle.earned.ambassador { border-color: #c8a45e; background: rgba(200,164,94,0.08); }
+  .badge-circle.earned.evangelist { border-color: #e07a5f; background: rgba(224,122,95,0.08); }
+  .badge-name { font-size: 8px; letter-spacing: 1px; font-weight: 600; color: #4a5a4a; }
+  .badge-name.earned.friend { color: #5cb85c; }
+  .badge-name.earned.ambassador { color: #c8a45e; }
+  .badge-name.earned.evangelist { color: #e07a5f; }
+
+  /* Scan button */
+  .scan-btn {
+    width: 100%; padding: 16px; border: none; border-radius: 12px;
+    background: linear-gradient(135deg, #c8a45e, #b8943e);
+    color: #1a3a2a; font-size: 16px; font-weight: 700; cursor: pointer;
+    letter-spacing: 2px; font-family: 'Noto Serif JP', serif;
+    box-shadow: 0 4px 20px rgba(200,164,94,0.3);
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    margin-bottom: 16px;
+  }
+  .scan-btn:active { transform: scale(0.98); }
+
+  /* History */
+  .history-btn {
+    width: 100%; padding: 12px; background: transparent;
+    border: 1px solid rgba(200,164,94,0.15); border-radius: 10px;
+    color: #8a9a8a; font-size: 12px; cursor: pointer;
+    letter-spacing: 1px; font-family: 'Noto Serif JP', serif; margin-bottom: 12px;
+  }
+  .history-list {
+    background: rgba(0,0,0,0.2); border-radius: 12px; padding: 16px;
+    margin-bottom: 16px; max-height: 240px; overflow-y: auto;
+    display: none;
+  }
+  .history-list.show { display: block; }
+  .history-item {
+    display: flex; align-items: center; gap: 10px; padding: 8px 0;
+    border-bottom: 1px solid rgba(200,164,94,0.06);
+  }
+  .history-item:last-child { border-bottom: none; }
+  .history-item .h-icon { font-size: 14px; }
+  .history-item .h-text { font-size: 11px; color: #c8b89a; }
+  .history-item .h-date { font-size: 9px; color: #5a6a5a; }
+  .history-empty { color: #5a6a5a; font-size: 12px; text-align: center; }
+
+  /* Debug */
+  details { margin-top: 8px; }
+  summary { font-size: 10px; color: #4a5a4a; cursor: pointer; text-align: center; list-style: none; letter-spacing: 1px; }
+  summary::-webkit-details-marker { display: none; }
+  .debug-reset {
+    display: block; margin: 8px auto 0;
+    background: rgba(224,122,95,0.15); border: 1px solid rgba(224,122,95,0.3);
+    color: #e07a5f; padding: 8px 20px; border-radius: 6px;
+    font-size: 11px; cursor: pointer;
+  }
+
+  .footer {
+    text-align: center; margin-top: 24px; font-size: 9px;
+    color: #3a4a3a; letter-spacing: 1px; line-height: 1.8;
+  }
+
+  /* Modal overlay */
+  .modal-overlay {
+    position: fixed; inset: 0; z-index: 1000;
+    background: rgba(0,0,0,0.85); backdrop-filter: blur(8px);
+    display: none; align-items: center; justify-content: center; padding: 20px;
+  }
+  .modal-overlay.show { display: flex; }
+  .modal-box {
+    width: 100%; max-width: 380px;
+    background: linear-gradient(145deg, #1a3a2a, #0f2318);
+    border-radius: 16px; border: 1px solid rgba(200,164,94,0.2); overflow: hidden;
+  }
+  .modal-header {
+    padding: 16px 20px; border-bottom: 1px solid rgba(200,164,94,0.1);
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .modal-header span {
+    color: #c8a45e; font-size: 13px; letter-spacing: 2px;
+    font-family: 'Playfair Display', serif; font-weight: 600;
+  }
+  .modal-close {
+    background: none; border: none; color: #8a9a8a; font-size: 20px;
+    cursor: pointer; padding: 4px; line-height: 1;
+  }
+  .modal-body { padding: 20px; }
+
+  /* Scanner specific */
+  #scanner-view { width: 100%; border-radius: 12px; overflow: hidden; margin-bottom: 16px; }
+  .scanner-prompt { text-align: center; }
+  .scanner-prompt .big-icon { font-size: 48px; margin-bottom: 16px; }
+  .scanner-prompt p { color: #c8b89a; font-size: 13px; margin-bottom: 20px; line-height: 1.8; }
+  .btn-gold {
+    display: block; width: 100%; background: linear-gradient(135deg, #c8a45e, #a8843e);
+    border: none; color: #1a3a2a; padding: 14px 24px; border-radius: 10px;
+    font-size: 14px; font-weight: 700; cursor: pointer; letter-spacing: 1px;
+    font-family: 'Noto Serif JP', serif; margin-bottom: 10px;
+  }
+  .btn-outline {
+    display: block; width: 100%; background: transparent;
+    border: 1px solid rgba(200,164,94,0.3); color: #c8a45e;
+    padding: 12px 24px; border-radius: 10px; font-size: 13px;
+    cursor: pointer; letter-spacing: 1px; font-family: 'Noto Serif JP', serif;
+  }
+  .manual-input {
+    width: 100%; height: 80px; background: rgba(0,0,0,0.3);
+    border: 1px solid rgba(200,164,94,0.2); border-radius: 8px;
+    color: #f5f0e6; padding: 12px; font-size: 12px; font-family: monospace;
+    resize: none; outline: none; margin-bottom: 12px;
+  }
+  .manual-input::placeholder { color: #5a6a5a; }
+
+  /* Result modal */
+  .result-modal {
+    position: fixed; inset: 0; z-index: 1001;
+    background: rgba(0,0,0,0.85); backdrop-filter: blur(8px);
+    display: none; align-items: center; justify-content: center; padding: 20px;
+  }
+  .result-modal.show { display: flex; }
+  .result-box {
+    background: linear-gradient(145deg, #1a3a2a, #0f2318);
+    border-radius: 16px; padding: 32px; max-width: 340px; width: 100%;
+    text-align: center; animation: modalPop 0.4s ease-out;
+  }
+  .result-box.success { border: 1px solid rgba(92,184,92,0.3); }
+  .result-box.error { border: 1px solid rgba(224,122,95,0.3); }
+  .result-icon { font-size: 56px; margin-bottom: 16px; }
+  .result-icon.success { animation: stampPop 0.6s ease-out; }
+  .result-icon.error { animation: shake 0.5s ease; }
+  .result-title { font-size: 18px; margin-bottom: 8px; font-family: 'Playfair Display', serif; }
+  .result-title.success { color: #5cb85c; }
+  .result-title.error { color: #e07a5f; }
+  .result-msg { color: #c8b89a; font-size: 13px; line-height: 1.6; margin-bottom: 8px; white-space: pre-line; }
+  .result-points { color: #c8a45e; font-size: 14px; font-weight: 700; margin-bottom: 4px; }
+  .reward-notice {
+    margin-top: 12px; padding: 10px 16px; border-radius: 8px;
+  }
+  .reward-notice.drink { background: rgba(200,164,94,0.1); border: 1px solid rgba(200,164,94,0.3); }
+  .reward-notice.curry { background: rgba(224,122,95,0.1); border: 1px solid rgba(224,122,95,0.3); }
+  .reward-notice .emoji { font-size: 20px; }
+  .reward-notice.drink p { color: #c8a45e; font-size: 12px; margin: 4px 0 0; font-weight: 600; }
+  .reward-notice.curry p { color: #e07a5f; font-size: 12px; margin: 4px 0 0; font-weight: 600; }
+  .badge-notice {
+    margin-top: 12px; padding: 12px 16px; border-radius: 8px;
+    background: rgba(200,164,94,0.08); border: 1px solid rgba(200,164,94,0.2);
+    animation: stampPop 0.8s ease-out 0.3s both;
+  }
+  .badge-notice .badge-big { font-size: 28px; }
+  .badge-notice .badge-title { font-size: 14px; font-weight: 700; letter-spacing: 2px; font-family: 'Playfair Display', serif; margin: 4px 0 0; }
+  .badge-notice .badge-sub { color: #8a9a8a; font-size: 10px; margin: 2px 0 0; }
+  .result-close {
+    margin-top: 20px; background: transparent;
+    border: 1px solid rgba(200,164,94,0.3); color: #c8a45e;
+    padding: 10px 32px; border-radius: 8px; font-size: 13px;
+    cursor: pointer; letter-spacing: 1px; font-family: 'Noto Serif JP', serif;
+  }
+
+  @keyframes stampPop { 0%{transform:scale(0);opacity:0} 60%{transform:scale(1.3)} 100%{transform:scale(1);opacity:1} }
+  @keyframes shake { 0%,100%{transform:translateX(0)} 20%{transform:translateX(-8px)} 40%{transform:translateX(8px)} 60%{transform:translateX(-4px)} 80%{transform:translateX(4px)} }
+  @keyframes modalPop { 0%{transform:scale(0.8);opacity:0} 100%{transform:scale(1);opacity:1} }
+  @keyframes pulse2 { 0%,100%{box-shadow:0 0 0 0 rgba(200,164,94,0.4)} 50%{box-shadow:0 0 0 6px rgba(200,164,94,0)} }
+
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: rgba(200,164,94,0.2); border-radius: 2px; }
+</style>
+</head>
+<body>
+
+<div class="ambient"></div>
+
+<div class="container">
+  <!-- Header -->
+  <div class="header">
+    <div class="header-label">Digital Stamp Card</div>
+    <h1>ほんやら洞</h1>
+    <div class="header-line"></div>
+    <div id="headerBadge"></div>
+  </div>
+
+  <!-- Stamp Card -->
+  <div class="stamp-card">
+    <svg class="ivy-corner ivy-tl" viewBox="0 0 100 100"><path d="M0 0 C20 10,30 30,25 50 C20 60,10 55,15 45 C20 35,15 20,0 10Z" fill="#4a7a5a"/><path d="M0 0 C30 5,50 20,45 40 C42 50,32 45,37 38 C42 30,35 15,10 5Z" fill="#3a6a4a" opacity="0.7"/></svg>
+    <svg class="ivy-corner ivy-tr" viewBox="0 0 100 100"><path d="M0 0 C20 10,30 30,25 50 C20 60,10 55,15 45 C20 35,15 20,0 10Z" fill="#4a7a5a"/><path d="M0 0 C30 5,50 20,45 40 C42 50,32 45,37 38 C42 30,35 15,10 5Z" fill="#3a6a4a" opacity="0.7"/></svg>
+    <svg class="ivy-corner ivy-bl" viewBox="0 0 100 100"><path d="M0 0 C20 10,30 30,25 50 C20 60,10 55,15 45 C20 35,15 20,0 10Z" fill="#4a7a5a"/></svg>
+    <svg class="ivy-corner ivy-br" viewBox="0 0 100 100"><path d="M0 0 C20 10,30 30,25 50 C20 60,10 55,15 45 C20 35,15 20,0 10Z" fill="#4a7a5a"/></svg>
+
+    <div class="card-header">
+      <div>
+        <div class="card-num" id="cardNum">CARD #1</div>
+        <div class="points"><span id="pts">0</span><span> / 10</span></div>
+      </div>
+      <div class="total" id="totalCards"></div>
+    </div>
+
+    <div class="stamp-grid" id="stampGrid"></div>
+
+    <div class="progress-track">
+      <div class="progress-fill" id="progressFill" style="width:0%"></div>
+    </div>
+  </div>
+
+  <!-- Rewards -->
+  <div class="rewards">
+    <div class="reward-box drink" id="drinkBox">
+      <div class="emoji">☕</div>
+      <div class="title">ドリンク無料</div>
+      <div class="desc">5スタンプ達成</div>
+      <div id="drinkStatus"></div>
+    </div>
+    <div class="reward-box curry" id="curryBox">
+      <div class="emoji">🍛</div>
+      <div class="title">カレー無料</div>
+      <div class="desc">10スタンプ達成</div>
+      <div id="curryStatus"></div>
+    </div>
+  </div>
+
+  <!-- Badges -->
+  <div class="badges-section">
+    <div class="badges-label">Badges</div>
+    <div class="badges-row" id="badgesRow"></div>
+  </div>
+
+  <!-- Scan Button -->
+  <button class="scan-btn" onclick="openScanner()">
+    <span style="font-size:20px">📱</span> QRコードを読み取る
+  </button>
+
+  <!-- History -->
+  <button class="history-btn" id="historyBtn" onclick="toggleHistory()">▸ 履歴を表示</button>
+  <div class="history-list" id="historyList"></div>
+
+  <!-- Debug -->
+  <details>
+    <summary>▸ デバッグ</summary>
+    <button class="debug-reset" onclick="resetData()">データリセット</button>
+  </details>
+
+  <div class="footer">ほんやら洞 DIGITAL STAMP CARD<br>PROTOTYPE v1.0</div>
+</div>
+
+<!-- Scanner Modal -->
+<div class="modal-overlay" id="scannerModal">
+  <div class="modal-box">
+    <div class="modal-header">
+      <span>QRコード読み取り</span>
+      <button class="modal-close" onclick="closeScanner()">✕</button>
+    </div>
+    <div class="modal-body">
+      <!-- Prompt view -->
+      <div id="scanPrompt" class="scanner-prompt">
+        <div class="big-icon">📷</div>
+        <p>店内のQRコードをカメラで読み取るか、<br>コードを手入力してください</p>
+        <button class="btn-gold" onclick="startCamera()">📷 カメラで読み取る</button>
+        <button class="btn-outline" onclick="showManual()">手入力する</button>
+      </div>
+      <!-- Camera view -->
+      <div id="scanCamera" style="display:none">
+        <div id="scanner-view"></div>
+        <p style="color:#8a9a8a;font-size:11px;text-align:center;margin-bottom:12px">QRコードが検出されない場合</p>
+        <button class="btn-outline" onclick="stopCameraAndManual()">手入力に切り替え</button>
+      </div>
+      <!-- Manual view -->
+      <div id="scanManual" style="display:none">
+        <p style="color:#c8b89a;font-size:12px;margin-bottom:12px;line-height:1.6">
+          店員用画面の「デバッグ情報」に表示されているPayloadをペーストしてください
+        </p>
+        <textarea class="manual-input" id="manualInput" placeholder="HONYARADO:1234567890:abc..."></textarea>
+        <button class="btn-gold" id="manualSubmitBtn" onclick="submitManual()">認証する</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Result Modal -->
+<div class="result-modal" id="resultModal">
+  <div class="result-box" id="resultBox">
+    <div class="result-icon" id="resultIcon"></div>
+    <div class="result-title" id="resultTitle"></div>
+    <div class="result-msg" id="resultMsg"></div>
+    <div class="result-points" id="resultPoints" style="display:none"></div>
+    <div id="resultRewards"></div>
+    <button class="result-close" onclick="closeResult()">閉じる</button>
+  </div>
+</div>
+
+<script>
+/* ─── Config ─── */
+const SECRET_KEY = 'honyarado-secret-2024-stamp-card';
+const PREFIX = 'HONYARADO';
+const MAX_VALIDITY_SEC = 60;
+const STAMPS_PER_CARD = 10;
+const DRINK_REWARD_AT = 5;
+const BADGES = [
+  { card: 1, name: 'FRIEND', icon: '🌿', color: '#5cb85c', cls: 'friend' },
+  { card: 2, name: 'AMBASSADOR', icon: '⭐', color: '#c8a45e', cls: 'ambassador' },
+  { card: 3, name: 'EVANGELIST', icon: '👑', color: '#e07a5f', cls: 'evangelist' },
+];
+const STORAGE_KEY = 'honyarado-stampcard';
+
+/* ─── State ─── */
+let data = loadData();
+let html5QrCode = null;
+let newStampIdx = -1;
+
+function defaultData() {
+  return { points: 0, cardNumber: 1, totalCards: 0, badge: null, drinkRewardUsed: false, history: [] };
+}
+function loadData() {
+  try {
+    const s = localStorage.getItem(STORAGE_KEY);
+    return s ? JSON.parse(s) : defaultData();
+  } catch { return defaultData(); }
+}
+function saveData() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+}
+function resetData() {
+  if (!confirm('すべてのデータをリセットしますか？')) return;
+  data = defaultData();
+  saveData();
+  newStampIdx = -1;
+  render();
+}
+
+/* ─── HMAC Verify ─── */
+async function verifyPayload(payload) {
+  const parts = payload.split(':');
+  if (parts.length !== 3 || parts[0] !== PREFIX)
+    return { valid: false, error: '無効なQRコードです' };
+
+  const timestamp = parseInt(parts[1], 10);
+  const receivedHmac = parts[2];
+  const now = Math.floor(Date.now() / 1000);
+  const diff = Math.abs(now - timestamp);
+
+  if (diff > MAX_VALIDITY_SEC)
+    return { valid: false, error: 'QRコードの有効期限が切れています（' + diff + '秒経過）' };
+
+  const message = PREFIX + ':' + timestamp;
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey('raw', enc.encode(SECRET_KEY),
+    { name: 'HMAC', hash: 'SHA-256' }, false, ['verify']);
+  const sigBytes = new Uint8Array(receivedHmac.match(/.{2}/g).map(b => parseInt(b, 16)));
+  const valid = await crypto.subtle.verify('HMAC', key, sigBytes, enc.encode(message));
+
+  if (!valid) return { valid: false, error: '署名が一致しません（不正なQRコード）' };
+  return { valid: true, timestamp };
+}
+
+/* ─── Process Stamp ─── */
+async function processPayload(payload) {
+  const v = await verifyPayload(payload);
+  if (!v.valid) {
+    showResult(false, 'エラー', v.error);
+    return;
+  }
+
+  data.points += 1;
+  const resultParts = { msg: 'スタンプ ' + data.points + '/' + STAMPS_PER_CARD, drinkReward: false, curryReward: false, newBadge: null };
+
+  data.history.push({ type: 'stamp', timestamp: Date.now(), cardNumber: data.cardNumber });
+
+  // Drink reward at 5
+  if (data.points === DRINK_REWARD_AT && !data.drinkRewardUsed) {
+    resultParts.drinkReward = true;
+    data.history.push({ type: 'reward_drink', timestamp: Date.now(), cardNumber: data.cardNumber });
+  }
+
+  // Curry reward & card complete at 10
+  if (data.points >= STAMPS_PER_CARD) {
+    resultParts.curryReward = true;
+    data.totalCards += 1;
+    const badgeInfo = BADGES.find(b => b.card === data.totalCards);
+    if (badgeInfo) {
+      data.badge = badgeInfo;
+      resultParts.newBadge = badgeInfo;
+    }
+    data.history.push({ type: 'reward_curry', timestamp: Date.now(), cardNumber: data.cardNumber });
+    data.history.push({ type: 'card_complete', timestamp: Date.now(), cardNumber: data.cardNumber, badge: badgeInfo ? badgeInfo.name : null });
+
+    newStampIdx = STAMPS_PER_CARD - 1;
+    // Reset
+    data.points = 0;
+    data.cardNumber += 1;
+    data.drinkRewardUsed = false;
+  } else {
+    newStampIdx = data.points - 1;
+  }
+
+  saveData();
+  render();
+  setTimeout(() => { newStampIdx = -1; }, 1000);
+
+  // Build result
+  let rewardsHTML = '';
+  if (resultParts.drinkReward) {
+    rewardsHTML += '<div class="reward-notice drink"><span class="emoji">☕</span><p>ドリンク1杯無料特典を獲得！</p></div>';
+  }
+  if (resultParts.curryReward) {
+    rewardsHTML += '<div class="reward-notice curry"><span class="emoji">🍛</span><p>カレー1皿無料特典を獲得！</p></div>';
+  }
+  if (resultParts.newBadge) {
+    rewardsHTML += '<div class="badge-notice"><span class="badge-big">' + resultParts.newBadge.icon + '</span>'
+      + '<p class="badge-title" style="color:' + resultParts.newBadge.color + '">' + resultParts.newBadge.name + '</p>'
+      + '<p class="badge-sub">新しいバッジを獲得しました！</p></div>';
+  }
+
+  const showPts = data.points === 0 && resultParts.curryReward ? STAMPS_PER_CARD : data.points;
+  showResult(true, 'スタンプを獲得！', resultParts.msg, showPts + ' / ' + STAMPS_PER_CARD + ' スタンプ', rewardsHTML);
+}
+
+/* ─── Use Drink Reward ─── */
+function useDrinkReward() {
+  if (data.points < DRINK_REWARD_AT || data.drinkRewardUsed) return;
+  data.drinkRewardUsed = true;
+  data.history.push({ type: 'use_drink', timestamp: Date.now(), cardNumber: data.cardNumber });
+  saveData();
+  render();
+  showResult(true, 'ドリンク特典使用', '店員にこの画面を見せてください ☕', data.points + ' / ' + STAMPS_PER_CARD + ' スタンプ', '');
+}
+
+/* ─── Scanner ─── */
+function openScanner() {
+  document.getElementById('scannerModal').classList.add('show');
+  document.getElementById('scanPrompt').style.display = '';
+  document.getElementById('scanCamera').style.display = 'none';
+  document.getElementById('scanManual').style.display = 'none';
+}
+function closeScanner() {
+  stopCamera();
+  document.getElementById('scannerModal').classList.remove('show');
+}
+
+async function startCamera() {
+  document.getElementById('scanPrompt').style.display = 'none';
+  document.getElementById('scanCamera').style.display = '';
+  try {
+    html5QrCode = new Html5Qrcode('scanner-view');
+    await html5QrCode.start(
+      { facingMode: 'environment' },
+      { fps: 10, qrbox: { width: 220, height: 220 } },
+      async (decodedText) => {
+        await stopCamera();
+        closeScanner();
+        processPayload(decodedText);
+      },
+      () => {} // ignore errors
+    );
+  } catch (err) {
+    console.error('Camera error:', err);
+    document.getElementById('scanCamera').style.display = 'none';
+    showManual();
+  }
+}
+
+async function stopCamera() {
+  if (html5QrCode) {
+    try { await html5QrCode.stop(); } catch {}
+    try { html5QrCode.clear(); } catch {}
+    html5QrCode = null;
+  }
+}
+
+function stopCameraAndManual() {
+  stopCamera();
+  document.getElementById('scanCamera').style.display = 'none';
+  showManual();
+}
+
+function showManual() {
+  document.getElementById('scanPrompt').style.display = 'none';
+  document.getElementById('scanCamera').style.display = 'none';
+  document.getElementById('scanManual').style.display = '';
+  document.getElementById('manualInput').value = '';
+}
+
+function submitManual() {
+  const val = document.getElementById('manualInput').value.trim();
+  if (!val) return;
+  closeScanner();
+  processPayload(val);
+}
+
+/* ─── Result Modal ─── */
+function showResult(success, title, msg, pointsText, rewardsHTML) {
+  const modal = document.getElementById('resultModal');
+  const box = document.getElementById('resultBox');
+  box.className = 'result-box ' + (success ? 'success' : 'error');
+  document.getElementById('resultIcon').className = 'result-icon ' + (success ? 'success' : 'error');
+  document.getElementById('resultIcon').textContent = success ? '🌿' : '⚠️';
+  document.getElementById('resultTitle').className = 'result-title ' + (success ? 'success' : 'error');
+  document.getElementById('resultTitle').textContent = title;
+  document.getElementById('resultMsg').textContent = msg;
+
+  const ptsEl = document.getElementById('resultPoints');
+  if (pointsText) { ptsEl.style.display = ''; ptsEl.textContent = pointsText; }
+  else { ptsEl.style.display = 'none'; }
+
+  document.getElementById('resultRewards').innerHTML = rewardsHTML || '';
+  modal.classList.add('show');
+}
+function closeResult() {
+  document.getElementById('resultModal').classList.remove('show');
+}
+
+/* ─── History ─── */
+let historyOpen = false;
+function toggleHistory() {
+  historyOpen = !historyOpen;
+  document.getElementById('historyBtn').textContent = historyOpen ? '▾ 履歴を閉じる' : '▸ 履歴を表示';
+  document.getElementById('historyList').classList.toggle('show', historyOpen);
+  renderHistory();
+}
+
+function renderHistory() {
+  const el = document.getElementById('historyList');
+  if (!data.history.length) { el.innerHTML = '<div class="history-empty">まだ履歴がありません</div>'; return; }
+  const typeMap = {
+    stamp: ['🌿', 'スタンプ獲得'],
+    reward_drink: ['☕', 'ドリンク特典獲得'],
+    reward_curry: ['🍛', 'カレー特典獲得'],
+    use_drink: ['✓', 'ドリンク特典使用'],
+    card_complete: ['🎉', 'カード完了'],
+  };
+  el.innerHTML = [...data.history].reverse().map(item => {
+    const [icon, label] = typeMap[item.type] || ['•', item.type];
+    const extra = item.type === 'card_complete' ? ' #' + item.cardNumber + (item.badge ? ' — ' + item.badge : '') : '';
+    const d = new Date(item.timestamp).toLocaleString('ja-JP');
+    return '<div class="history-item"><span class="h-icon">' + icon + '</span><div><div class="h-text">' + label + extra + '</div><div class="h-date">' + d + '</div></div></div>';
+  }).join('');
+}
+
+/* ─── Render ─── */
+function render() {
+  // Card info
+  document.getElementById('cardNum').textContent = 'CARD #' + data.cardNumber;
+  document.getElementById('pts').textContent = data.points;
+  document.getElementById('totalCards').textContent = data.totalCards > 0 ? '累計 ' + data.totalCards + ' 枚完了' : '';
+  document.getElementById('progressFill').style.width = (data.points / STAMPS_PER_CARD * 100) + '%';
+
+  // Badge header
+  const currentBadge = data.badge || (data.totalCards >= 3 ? BADGES[2] : null);
+  const hb = document.getElementById('headerBadge');
+  if (currentBadge) {
+    hb.innerHTML = '<span class="badge-pill ' + (currentBadge.cls || '') + '">'
+      + '<span style="font-size:14px">' + currentBadge.icon + '</span> ' + currentBadge.name + '</span>';
+  } else { hb.innerHTML = ''; }
+
+  // Stamps
+  const grid = document.getElementById('stampGrid');
+  grid.innerHTML = '';
+  for (let i = 0; i < STAMPS_PER_CARD; i++) {
+    const filled = i < data.points;
+    const is5 = i === DRINK_REWARD_AT - 1;
+    const is10 = i === STAMPS_PER_CARD - 1;
+    const isNew = i === newStampIdx;
+    let cls = 'stamp' + (filled ? ' filled' : '') + (is5 ? ' milestone5' : '') + (is10 ? ' milestone10' : '') + (isNew ? ' new-stamp' : '');
+    let inner = '';
+    if (filled) {
+      const emoji = is10 ? '🍛' : is5 ? '☕' : '🌿';
+      inner = '<span class="icon">' + emoji + '</span>';
+    } else {
+      inner = '<span class="num">' + (i + 1) + '</span>';
+      if (is5) inner += '<span class="milestone-label">DRINK</span>';
+      if (is10) inner += '<span class="milestone-label">CURRY</span>';
+    }
+    grid.innerHTML += '<div class="' + cls + '">' + inner + '</div>';
+  }
+
+  // Drink reward
+  const drinkAvail = data.points >= DRINK_REWARD_AT && !data.drinkRewardUsed;
+  const drinkBox = document.getElementById('drinkBox');
+  drinkBox.className = 'reward-box drink' + (drinkAvail ? ' available' : '');
+  const ds = document.getElementById('drinkStatus');
+  if (data.drinkRewardUsed) {
+    ds.innerHTML = '<div class="used">✓ 使用済み</div>';
+  } else if (drinkAvail) {
+    ds.innerHTML = '<button class="use-btn" onclick="useDrinkReward()">使用する</button>';
+  } else {
+    ds.innerHTML = '<div class="status">あと ' + Math.max(0, DRINK_REWARD_AT - data.points) + ' スタンプ</div>';
+  }
+
+  // Curry
+  document.getElementById('curryStatus').innerHTML = '<div class="status">あと ' + Math.max(0, STAMPS_PER_CARD - data.points) + ' スタンプ</div>';
+
+  // Badges
+  const br = document.getElementById('badgesRow');
+  br.innerHTML = BADGES.map(b => {
+    const earned = data.totalCards >= b.card;
+    return '<div class="badge-item">'
+      + '<div class="badge-circle' + (earned ? ' earned ' + b.cls : '') + '">' + b.icon + '</div>'
+      + '<div class="badge-name' + (earned ? ' earned ' + b.cls : '') + '">' + b.name + '</div>'
+      + '</div>';
+  }).join('');
+
+  if (historyOpen) renderHistory();
+}
+
+/* Init */
+render();
+</script>
+</body>
+</html>
